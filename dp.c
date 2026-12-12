@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <limits.h>
+#include <time.h>
 
 #define MAX_N 18
 #define INF (LLONG_MAX / 4)
@@ -39,6 +40,8 @@ int main() {
         free(parent);
         return 1;
     }
+
+    clock_t startTime = clock();
 
     for (int i = 0; i < totalMasks * n; i++) {
         dp[i] = INF;
@@ -107,7 +110,14 @@ int main() {
         current = previous;
     }
 
+    clock_t endTime = clock();
+    double elapsedMs = ((double)(endTime - startTime) / CLOCKS_PER_SEC) * 1000.0;
+    size_t memoryBytes = (size_t)totalMasks * n * (sizeof(long long) + sizeof(int));
+
     printf("\nMinimum distance: %lld\n", minDistance);
+    printf("Execution Time: %.4f ms\n", elapsedMs);
+    printf("Memory Usage: %.2f KB (%zu bytes)\n",
+           memoryBytes / 1024.0, memoryBytes);
 
     printf("Optimal route: 0");
 

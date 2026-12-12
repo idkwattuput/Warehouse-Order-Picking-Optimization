@@ -1,16 +1,17 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <limits.h>
+#include <time.h>
 
-#define MAX_N 18
+#define MAX_N 5000
 #define INF (LLONG_MAX / 4)
 
 // Global variables
 int n;
 
-long long dist[MAX_N + 1][MAX_N + 1];
-
-int visited[MAX_N + 1];
-int route[MAX_N + 2];
+long long **dist = NULL;
+int *visited = NULL;
+int *route = NULL;
 
 long long totalDistance = 0;
 
@@ -26,6 +27,8 @@ void greedyTSP() {
     totalDistance = 0;
 
     printf("\nStarting Greedy Nearest-Item-First Algorithm...\n");
+
+    clock_t startTime = clock();
 
     // Visit every item
     for (int count = 1; count <= n; count++) {
@@ -71,6 +74,12 @@ void greedyTSP() {
 
     route[n + 1] = 0;
 
+    clock_t endTime = clock();
+    double elapsedMs = ((double)(endTime - startTime) / CLOCKS_PER_SEC) * 1000.0;
+    size_t memoryBytes = (size_t)(n + 1) * (n + 1) * sizeof(long long)
+                       + (size_t)(n + 1) * sizeof(int)
+                       + (size_t)(n + 2) * sizeof(int);
+
     // Display results
     printf("\n====================================\n");
     printf("       GREEDY ALGORITHM RESULT\n");
@@ -81,7 +90,11 @@ void greedyTSP() {
     printf("Total Picking Distance: %lld\n",
            totalDistance);
 
-    printf("Optimal Route: ");
+    printf("Execution Time: %.4f ms\n", elapsedMs);
+    printf("Memory Usage: %.2f KB (%zu bytes)\n",
+           memoryBytes / 1024.0, memoryBytes);
+
+    printf("Greedy Route: ");
 
     for (int i = 0; i <= n + 1; i++) {
 
@@ -107,7 +120,7 @@ int main() {
     printf("====================================\n");
 
     // Input number of items
-    printf("\nEnter number of items (1-18): ");
+    printf("\nEnter number of items (1-%d): ", MAX_N);
 
     if (scanf("%d", &n) != 1 ||
         n < 1 || n > MAX_N) {
@@ -115,6 +128,29 @@ int main() {
         printf("Invalid number of items.\n");
 
         return 1;
+    }
+
+    // Allocate memory dynamically
+    dist = malloc((size_t)(n + 1) * sizeof(long long *));
+    visited = calloc((size_t)(n + 1), sizeof(int));
+    route = malloc((size_t)(n + 2) * sizeof(int));
+    if (dist == NULL || visited == NULL || route == NULL) {
+        printf("Memory allocation failed.\n");
+        free(dist);
+        free(visited);
+        free(route);
+        return 1;
+    }
+    for (int i = 0; i <= n; i++) {
+        dist[i] = malloc((size_t)(n + 1) * sizeof(long long));
+        if (dist[i] == NULL) {
+            printf("Memory allocation failed.\n");
+            for (int k = 0; k < i; k++) free(dist[k]);
+            free(dist);
+            free(visited);
+            free(route);
+            return 1;
+        }
     }
 
     // Input distance matrix
@@ -137,6 +173,13 @@ int main() {
 
     // Execute Greedy algorithm
     greedyTSP();
+
+    for (int i = 0; i <= n; i++) {
+        free(dist[i]);
+    }
+    free(dist);
+    free(visited);
+    free(route);
 
     return 0;
 }
