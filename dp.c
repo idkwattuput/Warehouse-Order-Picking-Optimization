@@ -112,11 +112,13 @@ int main() {
 
     clock_t endTime = clock();
     double elapsedMs = ((double)(endTime - startTime) / CLOCKS_PER_SEC) * 1000.0;
-    size_t memoryBytes = (size_t)totalMasks * n * (sizeof(long long) + sizeof(int));
-
+        // Working memory = arrays the algorithm creates (input matrix excluded)
+    size_t memoryBytes = (size_t)totalMasks * n * (sizeof(long long) + sizeof(int))  // dp + parent
+                       + (size_t)MAX_N * sizeof(int);        // route
+    
     printf("\nMinimum distance: %lld\n", minDistance);
     printf("Execution Time: %.4f ms\n", elapsedMs);
-    printf("Memory Usage: %.2f KB (%zu bytes)\n",
+    printf("Memory Usage: %.3f KB (%zu bytes)\n",
            memoryBytes / 1024.0, memoryBytes);
 
     printf("Optimal route: 0");
