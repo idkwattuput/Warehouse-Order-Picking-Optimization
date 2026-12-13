@@ -66,3 +66,18 @@ Output:
 Minimum Distance: 80
 Optimal Route: 0 -> 3 -> 4 -> 7 -> 6 -> 1 -> 8 -> 2 -> 5 -> 0-> 0
 ```
+
+## Reproduce the experiment
+
+Install Python 3, a C compiler (gcc or Apple Clang), and matplotlib:
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python3 -m pip install matplotlib
+python3 benchmark.py --analyse-only
+```
+
+This preserves the supplied MacBook results and generates `Results/summary.csv` and seven PNG charts. To run fresh experiments, use `python3 benchmark.py` (overwrites raw results; timing will change). Default is one worker; `--workers 8` enables concurrent tests. The 50/500/5000 datasets are nested prefixes of 5000 unique orders, each with ten items. Both algorithms receive identical inputs. First ten orders are independently checked with Brute Force. Picking time and productivity are estimates (one distance unit/s, five seconds/item); memory is calculated array payload, not peak RAM. CPU time is summed algorithm CPU time, not wall-clock time. DP is the reference for optimality rates and gaps.
+
+All experiment and analysis functions are contained in benchmark.py. No separate analysis script or requirements file is needed.
