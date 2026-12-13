@@ -76,9 +76,9 @@ void greedyTSP() {
 
     clock_t endTime = clock();
     double elapsedMs = ((double)(endTime - startTime) / CLOCKS_PER_SEC) * 1000.0;
-    size_t memoryBytes = (size_t)(n + 1) * (n + 1) * sizeof(long long)
-                       + (size_t)(n + 1) * sizeof(int)
-                       + (size_t)(n + 2) * sizeof(int);
+        // Working memory = arrays the algorithm creates (input matrix excluded)
+    size_t memoryBytes = (size_t)(n + 1) * sizeof(int)   // visited
+                       + (size_t)(n + 2) * sizeof(int);  // route
 
     // Display results
     printf("\n====================================\n");
@@ -91,7 +91,7 @@ void greedyTSP() {
            totalDistance);
 
     printf("Execution Time: %.4f ms\n", elapsedMs);
-    printf("Memory Usage: %.2f KB (%zu bytes)\n",
+    printf("Memory Usage: %.3f KB (%zu bytes)\n",
            memoryBytes / 1024.0, memoryBytes);
 
     printf("Greedy Route: ");
