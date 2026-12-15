@@ -1,94 +1,55 @@
-"""Run reproducible paired experiments, then generate summaries and graphs."""
-import argparse
-import json
-import random
-import re
-import subprocess
-import csv
-from statistics import mean
-import tempfile
+"""Paired TSP experiments: unique locations, identical input, verified routes."""
+import csv, json, random, re, subprocess, tempfile, platform, argparse
 from pathlib import Path
-from concurrent.futures import ThreadPoolExecutor
-
-ROOT = Path(__file__).resolve().parent
-ITEMS = 10
-DATASETS = (50, 500, 5000)
-
-def make_input(seed):
-    rng = random.Random(seed)
-    points = [(0, 0)] + [(rng.randrange(100), rng.randrange(100)) for _ in range(ITEMS)]
-    matrix = [[abs(a[0]-b[0])+abs(a[1]-b[1]) for b in points] for a in points]
-    return str(ITEMS)+'\n'+'\n'.join(' '.join(map(str,row)) for row in matrix)+'\n'
-
+from statistics import median
+ROOT=Path(__file__).resolve().parent
+SIZES=(5,10,18)
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--analyse-only', action='store_true', help='Preserve existing raw results and regenerate charts')
-    parser.add_argument('--workers', type=int, default=1, help='Concurrent tests (default 1 for controlled timing)')
-    args = parser.parse_args()
-    if args.workers < 1: parser.error('workers must be positive')
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--analyse-only',action='store_true')
+    args=parser.parse_args()
+    out=ROOT/'Results';out.mkdir(exist_ok=True)
     if not args.analyse_only:
+        points=[(0,0)]+[(1,2),(3,5),(4,1),(6,4),(7,2)]
+        rng=random.Random(42)
+        while len(points)<max(SIZES)+1:
+            p=(rng.randrange(100),rng.randrange(100))
+            if p not in points: points.append(p)
+        rows=[]; datasets=[]
         with tempfile.TemporaryDirectory() as tmp:
-            binaries = {name: Path(tmp)/name for name in ('Greedy','dp','bruteForce')}
-            for name, binary in binaries.items():
-                subprocess.run(['gcc','-O2',str(ROOT/(name+'.c')),'-o',str(binary)],check=True)
-            def run(name, inp):
-                output = subprocess.check_output([str(binaries[name])],input=inp,text=True)
-                patterns = [r'(?:total picking|minimum) distance: (\d+)',r'execution time: ([\d.]+)',r'memory usage: ([\d.]+)']
-                if name == 'bruteForce': return int(re.search(patterns[0],output,re.I).group(1))
-                return [float(re.search(pattern,output,re.I).group(1)) for pattern in patterns]
-            def task(seed):
-                inp = make_input(seed)
-                g, d = run('Greedy',inp), run('dp',inp)
-                if g[0] < d[0]: raise RuntimeError(f'Greedy beats DP at seed {seed}')
-                if seed < 10 and d[0] != run('bruteForce',inp):
-                    raise RuntimeError(f'Brute Force validation failed at seed {seed}')
-                return g,d
-            records = []
-            with ThreadPoolExecutor(max_workers=args.workers) as pool:
-                for count, record in enumerate(pool.map(task,range(DATASETS[-1])),1):
-                    records.append(record)
-                    if count in DATASETS: print(f'Completed {count} paired test cases',flush=True)
-            print('Brute Force validation: 10/10 matched')
-            print('Unique orders: 5000; algorithm executions: 10010')
-            (ROOT/'benchmark_results.json').write_text(json.dumps(records))
-    analyse_results()
-
-def analyse_results():
-    import matplotlib
-    matplotlib.use("Agg")
+            bins={a:Path(tmp)/a for a in ('Greedy','dp','bruteForce')}
+            for a,b in bins.items(): subprocess.run(['gcc','-O2','-std=c11',str(ROOT/(a+'.c')),'-o',str(b)],check=True)
+            for n in SIZES:
+                pts=points[:n+1]; matrix=[[abs(x-u)+abs(y-v) for u,v in pts] for x,y in pts]
+                inp=str(n)+'\n'+'\n'.join(' '.join(map(str,r)) for r in matrix)+'\n'
+                (out/f'dataset_{n}.txt').write_text(inp)
+                datasets.append(dict(items=n,coordinates=pts,matrix=matrix))
+                pair=[]
+                for a in ('Greedy','dp'):
+                    times=[]
+                    for _ in range(5 if n<=10 else 3):
+                        s=subprocess.check_output([str(bins[a])],input=inp,text=True)
+                        cost=int(re.search(r'(?:total picking|minimum) distance: (\d+)',s,re.I)[1]); times.append(float(re.search(r'Execution Time: ([\d.]+)',s)[1]))
+                        memory=int(re.search(r'\((\d+) bytes\)',s)[1]); route=list(map(int,re.search(r'(?:Greedy|Optimal) route: ([\d >-]+)',s,re.I)[1].split(' -> ')))
+                        assert route[0]==route[-1]==0 and sorted(route[1:-1])==list(range(1,n+1)) and sum(matrix[i][j] for i,j in zip(route,route[1:]))==cost
+                    pair.append(dict(items=n,algorithm=a,distance=cost,cpu_ms=median(times),array_bytes=memory,route=route,timings_ms=times))
+                assert pair[0]['distance']>=pair[1]['distance']
+                if n<=10:
+                    s=subprocess.check_output([str(bins['bruteForce'])],input=inp,text=True)
+                    assert int(re.search(r'Minimum Distance: (\d+)',s)[1])==pair[1]['distance']
+                for r in pair:r['gap_pct']=100*(r['distance']-pair[1]['distance'])/pair[1]['distance']
+                rows.extend(pair);print(n,pair,flush=True)
+        (ROOT/'benchmark_results.json').write_text(json.dumps(dict(environment=platform.platform(),compiler=subprocess.check_output(['gcc','--version'],text=True).splitlines()[0],datasets=datasets,results=rows),indent=2))
+    data=json.loads((ROOT/'benchmark_results.json').read_text());rows=data['results']
+    with (out/'summary.csv').open('w',newline='') as f:
+        w=csv.DictWriter(f,fieldnames=list(rows[0]));w.writeheader();w.writerows(rows)
+    import matplotlib;matplotlib.use('Agg')
     import matplotlib.pyplot as plt
-    OUT = ROOT / 'Results'
-    OUT.mkdir(exist_ok=True)
-    records = json.loads((ROOT / 'benchmark_results.json').read_text())
-    assert len(records) == 5000, 'Expected 5000 benchmark records'
-    assert all(len(r)==2 and all(len(a)==3 and all(v>=0 for v in a) for a in r) and r[0][0]>=r[1][0]>0 for r in records), 'Invalid benchmark record'
-    rows = []
-    for count in (50, 500, 5000):
-        batch = records[:count]
-        for idx, name in enumerate(('Greedy', 'DP')):
-            distance = mean(r[idx][0] for r in batch)
-            picking = distance + 10 * 5  # 1 distance unit/s, 5 s/item
-            rows.append(dict(instances=count, algorithm=name,
-                mean_distance=distance,
-                total_cpu_ms=sum(r[idx][1] for r in batch),
-                mean_array_KiB=mean(r[idx][2] for r in batch),
-                estimated_picking_seconds=picking,
-                estimated_items_per_hour=36000/picking,
-                optimal_rate_pct=100*mean(r[idx][0]==r[1][0] for r in batch),
-                mean_gap_pct=100*mean((r[idx][0]-r[1][0])/r[1][0] for r in batch)))
-    with (OUT/'summary.csv').open('w', newline='') as f:
-        writer=csv.DictWriter(f, fieldnames=list(rows[0])); writer.writeheader(); writer.writerows(rows)
-    for row in rows:
-        print(' | '.join(f'{k}: {v:.3f}' if isinstance(v,float) else f'{k}: {v}' for k,v in row.items()))
-    metrics = [('mean_distance','Average picking distance','Distance units','picking_distance'),('total_cpu_ms','Summed algorithm CPU time','Milliseconds','execution_time'),('mean_array_KiB','Calculated array memory','KiB','memory_usage'),('estimated_picking_seconds','Estimated picking time','Seconds per order','picking_time'),('estimated_items_per_hour','Estimated worker productivity','Items per hour','worker_productivity'),('mean_gap_pct','Mean optimality gap relative to DP','Percent','optimality_gap'),('optimal_rate_pct','Optimal route match rate','Percent','optimal_rate')]
-    for key,title,ylabel,filename in metrics:
-        fig,ax=plt.subplots(figsize=(8,4.8))
-        for idx,name in enumerate(('Greedy','DP')):
-            vals=[r[key] for r in rows if r['algorithm']==name]
-            bars=ax.bar([i+(idx-.5)*.36 for i in range(3)],vals,.36,label=name)
-            ax.bar_label(bars,fmt='%.2f',padding=3,fontsize=8)
-        if key in ('total_cpu_ms','mean_array_KiB'): ax.set_yscale('log')
-        ax.set_xticks(range(3),['50','500','5,000']); ax.set_xlabel('Number of orders (10 items each)'); ax.set_ylabel(ylabel); ax.set_title(title); ax.legend(); ax.margins(y=.22); fig.tight_layout(); fig.savefig(OUT/(filename+'.png'),dpi=180); plt.close(fig)
-    print('Saved CSV and seven charts to', OUT)
-
-if __name__ == '__main__': main()
+    for key,title,unit,name in [('distance','Picking distance','Distance units','picking_distance'),('cpu_ms','Median CPU time','Milliseconds','execution_time'),('array_bytes','Working-array memory','Bytes','memory_usage'),('gap_pct','Optimality gap','Percent','optimality_gap')]:
+        fig,ax=plt.subplots(figsize=(7,3.5))
+        for i,a in enumerate(('Greedy','dp')):
+            vals=[r[key] for r in rows if r['algorithm']==a]; bars=ax.bar([j+(i-.5)*.36 for j in range(3)],vals,.36,label=a.upper() if a=='dp' else a);ax.bar_label(bars,fmt='%.3g',padding=3,fontsize=8)
+        if key=='array_bytes':ax.set_yscale('log')
+        if key=='cpu_ms':ax.set_yscale('symlog',linthresh=.001)
+        ax.set_xticks(range(3),SIZES);ax.set_xlabel('Picking locations (excluding depot)');ax.set_ylabel(unit);ax.set_title(title);ax.legend();ax.margins(y=.25);fig.tight_layout();fig.savefig(out/(name+'.png'),dpi=160);plt.close(fig)
+if __name__=='__main__':main()
