@@ -1,83 +1,19 @@
-# Warehouse-Order-Picking-Optimization
+# Warehouse Order Picking Optimization
+Compare nearest-neighbour Greedy and recursive memoized Held–Karp DP on 5, 10 and 18 distinct pick locations, excluding depot 0. Both receive identical Manhattan distance matrices. The 22-item trial exceeded the available experiment time, so 18 is the tested cap, not a universal DP limit.
 
-## Dynamic Programming (Held Karp Algorithm)
-
-Example input:
-
-```bash
-8
-0 37 20 13 13 7 24 16 27
-37 0 17 24 24 30 13 21 10
-20 17 0 7 9 13 4 6 7
-13 24 7 0 6 14 11 3 14
-13 24 9 6 0 20 11 3 16
-7 30 13 14 20 0 17 17 20
-24 13 4 11 11 17 0 8 9
-16 21 6 3 3 17 8 0 13
-27 10 7 14 16 20 9 13 0
+## Run
+Requires Python 3, matplotlib and GCC (or macOS gcc/Clang).
 ```
-
-Output:
-
-```bash
-Minimum distance: 80
-Optimal route: 0 -> 5 -> 2 -> 8 -> 1 -> 6 -> 7 -> 4 -> 3 -> 0
-```
-
-Explanation:
-
-```bash
-8 - Number of location
-
-Distance Matrix 9x9
-0 37 20 13 13 7 24 16 27  - 0 Starting
-37 0 17 24 24 30 13 21 10 - 1
-20 17 0 7 9 13 4 6 7      - 2
-13 24 7 0 6 14 11 3 14    - 3
-13 24 9 6 0 20 11 3 16    - 4
-7 30 13 14 20 0 17 17 20  - 5
-24 13 4 11 11 17 0 8 9    - 6
-16 21 6 3 3 17 8 0 13     - 7
-27 10 7 14 16 20 9 13 0   - 8
-```
-
-## Brute Force
-
-Example input:
-
-```bash
-Enter number of locations: 8
-Enter distance matrix:
-0 37 20 13 13 7 24 16 27
-37 0 17 24 24 30 13 21 10
-20 17 0 7 9 13 4 6 7
-13 24 7 0 6 14 11 3 14
-13 24 9 6 0 20 11 3 16
-7 30 13 14 20 0 17 17 20
-24 13 4 11 11 17 0 8 9
-16 21 6 3 3 17 8 0 13
-27 10 7 14 16 20 9 13 0
-```
-
-Output:
-
-```bash
-===== BRUTE FORCE RESULT =====
-Minimum Distance: 80
-Optimal Route: 0 -> 3 -> 4 -> 7 -> 6 -> 1 -> 8 -> 2 -> 5 -> 0-> 0
-```
-
-## Reproduce the experiment
-
-Install Python 3, a C compiler (gcc or Apple Clang), and matplotlib:
-
-```sh
-python3 -m venv .venv
-source .venv/bin/activate
 python3 -m pip install matplotlib
-python3 benchmark.py --analyse-only
+python3 benchmark.py
 ```
+The benchmark compiles C programs, verifies each route and checks DP against exhaustive search for 5 and 10 items. CPU times are medians of five runs for small datasets and three for 18. Memory is calculated array payload, excluding input matrix and recursion stack. `python3 benchmark.py --analyse-only` regenerates plots from saved results.
 
-This preserves the supplied MacBook results and generates `Results/summary.csv` and seven PNG charts. To run fresh experiments, use `python3 benchmark.py` (overwrites raw results; timing will change). Default is one worker; `--workers 8` enables concurrent tests. The 50/500/5000 datasets are nested prefixes of 5000 unique orders, each with ten items. Both algorithms receive identical inputs. First ten orders are independently checked with Brute Force. Picking time and productivity are estimates (one distance unit/s, five seconds/item); memory is calculated array payload, not peak RAM. CPU time is summed algorithm CPU time, not wall-clock time. DP is the reference for optimality rates and gaps.
-
-All experiment and analysis functions are contained in benchmark.py. No separate analysis script or requirements file is needed.
+## Presentation demo
+```
+gcc -O2 Greedy.c -o greedy
+gcc -O2 dp.c -o dp
+./greedy < Results/dataset_5.txt
+./dp < Results/dataset_5.txt
+```
+Input: number of picking locations, followed by the square distance matrix including depot. Greedy supports up to 5000 locations; DP is capped at 18 for this experiment. Dataset coordinates and raw timings are in benchmark_results.json. Results are from the execution environment recorded there, not the original Mac benchmark.
