@@ -57,7 +57,7 @@ void bruteForce(int current, int count, long long totalDistance) {
 int main() {
 
     printf("Enter number of locations: ");
-    scanf("%d", &n);
+    if (scanf("%d", &n) != 1 || n < 1 || n > MAX_N) return 1;
 
     printf("Enter distance matrix:\n");
 

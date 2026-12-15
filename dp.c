@@ -2,135 +2,54 @@
 #include <stdlib.h>
 #include <limits.h>
 #include <time.h>
-
 #define MAX_N 18
-#define INF (LLONG_MAX / 4)
-
-int main() {
-    int n;
-
-    scanf("%d", &n);
-
-    if (n < 1 || n > MAX_N) {
-        printf("Invalid number of locations.\n");
-        return 1;
-    }
-
-    int dist[MAX_N + 1][MAX_N + 1];
-
-    for (int i = 0; i <= n; i++) {
-        for (int j = 0; j <= n; j++) {
-            scanf("%d", &dist[i][j]);
+#define INF INT_MAX
+int n, dist[MAX_N+1][MAX_N+1];
+int *memo;
+/* mask contains remaining items; bit j-1 represents item j. */
+int tsp(int current, unsigned mask) {
+    if (!mask) return dist[current][0];
+    size_t index = (size_t)mask * n + (current ? current - 1 : 0);
+    if (current && memo[index] != -1) return memo[index];
+    int best = INF;
+    for (int j=1; j<=n; j++) {
+        unsigned bit = 1u << (j-1);
+        if (mask & bit) {
+            int cost = dist[current][j] + tsp(j, mask ^ bit);
+            if (cost < best) best = cost;
         }
     }
-
-    int totalMasks = 1 << n;
-
-    long long *dp = malloc(
-        (size_t)totalMasks * n * sizeof(long long)
-    );
-
-    int *parent = malloc(
-        (size_t)totalMasks * n * sizeof(int)
-    );
-
-    if (dp == NULL || parent == NULL) {
-        printf("Memory allocation failed.\n");
-        free(dp);
-        free(parent);
-        return 1;
-    }
-
-    clock_t startTime = clock();
-
-    for (int i = 0; i < totalMasks * n; i++) {
-        dp[i] = INF;
-        parent[i] = -1;
-    }
-
-    for (int i = 0; i < n; i++) {
-        int mask = 1 << i;
-        dp[mask * n + i] = dist[0][i + 1];
-    }
-
-    for (int mask = 1; mask < totalMasks; mask++) {
-
-        for (int i = 0; i < n; i++) {
-
-            if (!(mask & (1 << i))) {
-                continue;
-            }
-
-            int previousMask = mask ^ (1 << i);
-
-            for (int j = 0; j < n; j++) {
-
-                if (!(previousMask & (1 << j))) {
-                    continue;
-                }
-
-                long long candidate =
-                    dp[previousMask * n + j] +
-                    dist[j + 1][i + 1];
-
-                if (candidate < dp[mask * n + i]) {
-                    dp[mask * n + i] = candidate;
-                    parent[mask * n + i] = j;
-                }
+    if (current) memo[index] = best;
+    return best;
+}
+int main(void) {
+    if (scanf("%d", &n)!=1 || n<1 || n>MAX_N) return 1;
+    for(int i=0;i<=n;i++) for(int j=0;j<=n;j++)
+        if(scanf("%d", &dist[i][j])!=1 || dist[i][j]<0 || dist[i][j]>INT_MAX/(n+1)) return 1;
+    unsigned full=(1u<<n)-1;
+    size_t cells=(size_t)(full+1)*n;
+    int *route=malloc((n+2)*sizeof(int));
+    memo=malloc(cells*sizeof(int));
+    if(!memo || !route){free(memo);free(route);return 1;}
+    clock_t start=clock();
+    for(size_t i=0;i<cells;i++) memo[i]=-1;
+    int best=tsp(0,full), current=0;
+    unsigned mask=full;
+    route[0]=0;
+    /* Recover the route using the same recurrence, without a parent table. */
+    for(int k=1;k<=n;k++) {
+        int target=tsp(current,mask);
+        for(int j=1;j<=n;j++) {
+            unsigned bit=1u<<(j-1);
+            if((mask&bit) && dist[current][j]+tsp(j,mask^bit)==target){
+                route[k]=j;current=j;mask^=bit;break;
             }
         }
     }
-
-    int fullMask = totalMasks - 1;
-    long long minDistance = INF;
-    int lastLocation = -1;
-
-    for (int i = 0; i < n; i++) {
-
-        long long candidate =
-            dp[fullMask * n + i] + dist[i + 1][0];
-
-        if (candidate < minDistance) {
-            minDistance = candidate;
-            lastLocation = i;
-        }
-    }
-
-    int route[MAX_N];
-    int routeSize = 0;
-    int mask = fullMask;
-    int current = lastLocation;
-
-    while (current != -1) {
-        route[routeSize++] = current + 1;
-
-        int previous = parent[mask * n + current];
-
-        mask ^= (1 << current);
-        current = previous;
-    }
-
-    clock_t endTime = clock();
-    double elapsedMs = ((double)(endTime - startTime) / CLOCKS_PER_SEC) * 1000.0;
-        // Working memory = arrays the algorithm creates (input matrix excluded)
-    size_t memoryBytes = (size_t)totalMasks * n * (sizeof(long long) + sizeof(int))  // dp + parent
-                       + (size_t)MAX_N * sizeof(int);        // route
-    
-    printf("\nMinimum distance: %lld\n", minDistance);
-    printf("Execution Time: %.4f ms\n", elapsedMs);
-    printf("Memory Usage: %.3f KB (%zu bytes)\n",
-           memoryBytes / 1024.0, memoryBytes);
-
-    printf("Optimal route: 0");
-
-    for (int i = routeSize - 1; i >= 0; i--) {
-        printf(" -> %d", route[i]);
-    }
-
-    printf(" -> 0\n");
-
-    free(dp);
-    free(parent);
-
-    return 0;
+    route[n+1]=0;
+    double ms=1000.0*(clock()-start)/CLOCKS_PER_SEC;
+    size_t bytes=(cells+n+2)*sizeof(int);
+    printf("Minimum distance: %d\nExecution Time: %.6f ms\nMemory Usage: %.6f KB (%zu bytes)\nOptimal route: ",best,ms,bytes/1024.0,bytes);
+    for(int k=0;k<=n+1;k++) printf("%d%s",route[k],k==n+1?"\n":" -> ");
+    free(memo);free(route);return 0;
 }

@@ -90,7 +90,7 @@ void greedyTSP() {
     printf("Total Picking Distance: %lld\n",
            totalDistance);
 
-    printf("Execution Time: %.4f ms\n", elapsedMs);
+    printf("Execution Time: %.6f ms\n", elapsedMs);
     printf("Memory Usage: %.3f KB (%zu bytes)\n",
            memoryBytes / 1024.0, memoryBytes);
 
