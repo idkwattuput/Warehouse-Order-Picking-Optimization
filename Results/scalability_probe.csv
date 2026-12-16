@@ -1,0 +1,9 @@
+items,distance,cpu_ms,array_bytes,status
+18,502,114.993,18874448,completed
+19,512,199.688,39845972,completed
+20,512,545.386,83886168,completed
+21,524,1014.984,176160860,completed
+22,548,2412.076,369098848,completed
+23,566,5519.007,771752036,completed
+24,574,13285.147,1610612840,completed
+25,,,,elapsed time exceeded 60 s

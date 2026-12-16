@@ -3,7 +3,7 @@ import csv, json, random, re, subprocess, tempfile, platform, argparse
 from pathlib import Path
 from statistics import median
 ROOT=Path(__file__).resolve().parent
-SIZES=(5,10,18)
+SIZES=(5,10,24)
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--analyse-only',action='store_true')
@@ -28,14 +28,14 @@ def main():
                 for a in ('Greedy','dp'):
                     times=[]
                     for _ in range(5 if n<=10 else 3):
-                        s=subprocess.check_output([str(bins[a])],input=inp,text=True)
+                        s=subprocess.check_output([str(bins[a])],input=inp,text=True,timeout=60)
                         cost=int(re.search(r'(?:total picking|minimum) distance: (\d+)',s,re.I)[1]); times.append(float(re.search(r'Execution Time: ([\d.]+)',s)[1]))
                         memory=int(re.search(r'\((\d+) bytes\)',s)[1]); route=list(map(int,re.search(r'(?:Greedy|Optimal) route: ([\d >-]+)',s,re.I)[1].split(' -> ')))
                         assert route[0]==route[-1]==0 and sorted(route[1:-1])==list(range(1,n+1)) and sum(matrix[i][j] for i,j in zip(route,route[1:]))==cost
                     pair.append(dict(items=n,algorithm=a,distance=cost,cpu_ms=median(times),array_bytes=memory,route=route,timings_ms=times))
                 assert pair[0]['distance']>=pair[1]['distance']
                 if n<=10:
-                    s=subprocess.check_output([str(bins['bruteForce'])],input=inp,text=True)
+                    s=subprocess.check_output([str(bins['bruteForce'])],input=inp,text=True,timeout=60)
                     assert int(re.search(r'Minimum Distance: (\d+)',s)[1])==pair[1]['distance']
                 for r in pair:r['gap_pct']=100*(r['distance']-pair[1]['distance'])/pair[1]['distance']
                 rows.extend(pair);print(n,pair,flush=True)

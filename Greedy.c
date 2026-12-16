@@ -16,7 +16,7 @@ int *route = NULL;
 long long totalDistance = 0;
 
 // Greedy Nearest-Item-First Algorithm
-void greedyTSP() {
+void greedyTSP(void) {
 
     int current = 0;
 
@@ -76,14 +76,14 @@ void greedyTSP() {
 
     clock_t endTime = clock();
     double elapsedMs = ((double)(endTime - startTime) / CLOCKS_PER_SEC) * 1000.0;
-        // Working memory = arrays the algorithm creates (input matrix excluded)
+    // Working memory = arrays the algorithm creates (input matrix excluded)
     size_t memoryBytes = (size_t)(n + 1) * sizeof(int)   // visited
                        + (size_t)(n + 2) * sizeof(int);  // route
 
     // Display results
-    printf("\n====================================\n");
+    printf("\n============================================\n");
     printf("       GREEDY ALGORITHM RESULT\n");
-    printf("====================================\n");
+    printf("============================================\n");
 
     printf("Number of Items: %d\n", n);
 
@@ -91,7 +91,7 @@ void greedyTSP() {
            totalDistance);
 
     printf("Execution Time: %.6f ms\n", elapsedMs);
-    printf("Memory Usage: %.3f KB (%zu bytes)\n",
+    printf("Working-Array Memory Usage: %.6f KiB (%zu bytes)\n",
            memoryBytes / 1024.0, memoryBytes);
 
     printf("Greedy Route: ");
@@ -108,19 +108,20 @@ void greedyTSP() {
 
     printf("\n");
 
-    printf("====================================\n");
+    printf("============================================\n");
 }
 
 // Main function
-int main() {
+int main(void) {
 
-    printf("====================================\n");
-    printf(" WAREHOUSE ORDER PICKING OPTIMIZATION\n");
-    printf(" GREEDY NEAREST-ITEM-FIRST ALGORITHM\n");
-    printf("====================================\n");
+    printf("============================================\n");
+    printf("    WAREHOUSE ORDER PICKING OPTIMIZATION\n");
+    printf("    GREEDY NEAREST-ITEM-FIRST ALGORITHM\n");
+    printf("============================================\n");
 
     // Input number of items
     printf("\nEnter number of items (1-%d): ", MAX_N);
+    fflush(stdout);
 
     if (scanf("%d", &n) != 1 ||
         n < 1 || n > MAX_N) {
@@ -162,10 +163,13 @@ int main() {
         for (int j = 0; j <= n; j++) {
 
             if (scanf("%lld", &dist[i][j]) != 1 ||
-                dist[i][j] < 0) {
+                dist[i][j] < 0 || dist[i][j] > LLONG_MAX / (n + 2)) {
 
-                printf("Invalid distance matrix.\n");
-
+                fprintf(stderr, "Invalid distance matrix.\n");
+                for (int k = 0; k <= n; k++) free(dist[k]);
+                free(dist);
+                free(visited);
+                free(route);
                 return 1;
             }
         }
